@@ -1,0 +1,194 @@
+const defaults = [
+  {id:1,name:'কাপ আইসক্রিম',cat:'আইসক্রিম',price:30,emoji:'🍦',stock:true},
+  {id:2,name:'আলুর চিপস',cat:'চিপস',price:20,emoji:'🥔',stock:true},
+  {id:3,name:'চকলেট বার',cat:'চকলেট',price:40,emoji:'🍫',stock:true,isNew:true},
+  {id:4,name:'ফেসওয়াশ',cat:'কসমেটিকস',price:180,emoji:'🧴',stock:true,isNew:true},
+  {id:5,name:'বন রুটি',cat:'বন ও রুটি',price:15,emoji:'🍞',stock:true},
+  {id:6,name:'কোল্ড ড্রিংকস',cat:'কোল্ড ড্রিংকস',price:30,emoji:'🥤',stock:true,isNew:true},
+  {id:7,name:'ললিপপ',cat:'চকলেট',price:5,emoji:'🍭',stock:false},
+  {id:8,name:'সাবান',cat:'কসমেটিকস',price:55,emoji:'🧼',stock:true}
+];
+
+let products = JSON.parse(localStorage.getItem('saidiProducts')) || defaults;
+let currentCat = 'সব';
+
+function save() {
+  localStorage.setItem('saidiProducts', JSON.stringify(products));
+  renderAll();
+}
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(page => page.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+
+  document.querySelectorAll('#navLinks button').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.page === id);
+  });
+
+  window.scrollTo({top:0,behavior:'smooth'});
+
+  if (id === 'admin') renderAdmin();
+}
+
+document.querySelectorAll('#navLinks button').forEach(btn => {
+  btn.onclick = () => showPage(btn.dataset.page);
+});
+
+function card(p) {
+  return `
+    <article class="product">
+      <div class="productImg">${p.emoji || '🛍️'}</div>
+      <div class="productBody">
+        <h3>${p.name}</h3>
+        <div class="muted">${p.cat}</div>
+        <div class="row">
+          <span class="price">৳ ${p.price}</span>
+          <span class="stock ${p.stock ? '' : 'out'}">
+            ${p.stock ? 'স্টকে আছে' : 'স্টক শেষ'}
+          </span>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderHome() {
+  document.getElementById('homeProducts').innerHTML =
+    products.filter(p => p.stock).slice(0,4).map(card).join('') ||
+    '<div class="empty">এখনো কোনো পণ্য যোগ করা হয়নি</div>';
+
+  let fresh = products.filter(p => p.isNew && p.stock);
+
+  document.getElementById('newProducts').innerHTML =
+    fresh.map(card).join('') ||
+    '<div class="empty">নতুন পণ্য এখনো যোগ করা হয়নি</div>';
+}
+
+function renderProducts() {
+  let q = (document.getElementById('searchBox')?.value || '').toLowerCase();
+
+  let cats = [
+    'সব','আইসক্রিম','চিপস','চকলেট',
+    'কসমেটিকস','বন ও রুটি','কোল্ড ড্রিংকস','অন্যান্য'
+  ];
+
+  document.getElementById('filters').innerHTML = cats.map(c => `
+    <button class="smallBtn ${currentCat === c ? '' : 'outline'}"
+      onclick="currentCat='${c}';renderProducts()">${c}</button>
+  `).join('');
+
+  let list = products.filter(p =>
+    (currentCat === 'সব' || p.cat === currentCat) &&
+    (p.name.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q))
+  );
+
+  document.getElementById('allProducts').innerHTML =
+    list.map(card).join('') ||
+    '<div class="empty">এই ক্যাটাগরিতে কোনো পণ্য পাওয়া যায়নি।</div>';
+}
+
+function filterCat(c) {
+  currentCat = c;
+  showPage('products');
+  renderProducts();
+}
+
+function addProduct() {
+  let name = document.getElementById('pname').value.trim();
+  let price = Number(document.getElementById('pprice').value);
+  let cat = document.getElementById('pcat').value;
+  let emoji = document.getElementById('pemoji').value.trim() || '🛍️';
+  let isNew = document.getElementById('pnew').checked;
+
+  if (!name || !Number.isFinite(price) || price <= 0) {
+    alert('পণ্যের নাম ও সঠিক দাম দিন।');
+    return;
+  }
+
+  products.unshift({
+    id:Date.now(),name,price,cat,emoji,stock:true,isNew
+  });
+
+  ['pname','pprice','pemoji'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+
+  document.getElementById('pnew').checked = false;
+
+  save();
+  alert('নতুন পণ্য যোগ হয়েছে!');
+}
+
+function renderAdmin() {
+  document.getElementById('adminProducts').innerHTML = `
+    <table class="adminList">
+      <tr>
+        <th>পণ্য</th><th>দাম</th><th>স্টক</th><th>কাজ</th>
+      </tr>
+      ${products.map(p => `
+        <tr>
+          <td>${p.emoji} ${p.name}<br><small>${p.cat}</small></td>
+          <td>৳ ${p.price}</td>
+          <td>
+            <button class="smallBtn ${p.stock ? '' : 'outline'}"
+              onclick="toggleStock(${p.id})">
+              ${p.stock ? 'স্টকে আছে' : 'স্টক শেষ'}
+            </button>
+          </td>
+          <td>
+            <button class="smallBtn outline" onclick="editPrice(${p.id})">দাম</button>
+            <button class="smallBtn" style="background:#8e3030"
+              onclick="deleteProduct(${p.id})">ডিলিট</button>
+          </td>
+        </tr>
+      `).join('')}
+    </table>
+  `;
+}
+
+function toggleStock(id) {
+  let p = products.find(x => x.id === id);
+  if (!p) return;
+  p.stock = !p.stock;
+  save();
+}
+
+function editPrice(id) {
+  let p = products.find(x => x.id === id);
+  if (!p) return;
+
+  let price = prompt('নতুন দাম লিখুন:', p.price);
+
+  if (price === null) return;
+
+  price = Number(price);
+
+  if (!Number.isFinite(price) || price <= 0) {
+    alert('সঠিক দাম লিখুন।');
+    return;
+  }
+
+  p.price = price;
+  save();
+}
+
+function deleteProduct(id) {
+  let p = products.find(x => x.id === id);
+  if (!p) return;
+
+  if (!confirm(আপনি কি "${p.name}" ডিলিট করতে চান?)) return;
+
+  products = products.filter(x => x.id !== id);
+  save();
+}
+
+function renderAll() {
+  renderHome();
+  renderProducts();
+
+  if (!document.getElementById('admin').classList.contains('hidden')) {
+    renderAdmin();
+  }
+}
+
+renderAll();
